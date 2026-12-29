@@ -1,0 +1,65 @@
+{
+ "bath": [
+  "Hello, Santa.",
+  "I want to play a game.",
+  "For centuries you have sat in the warmth, reading your list. Who was nice. Who was not.",
+  "Tonight, you are on the list.",
+  "The heating is off. In three minutes, the blood will freeze in your veins.",
+  "There is a hacksaw in the toilet tank. It cannot cut the chain. But the chain is not the only thing holding you.",
+  "There is also a key, in the safe on the wall. But some truths can only be seen in the dark.",
+  "How much blood is one night worth? Live or die. Make your choice."
+ ],
+ "pit": [
+  "Hello again, Santa.",
+  "The device on your head is called the Nutcracker. A normal one cracks the nut from outside. This one works from within.",
+  "The key is buried under the ornaments. There is a small bell on it.",
+  "For centuries you did not listen to the children. Listen now.",
+  "Hurry. Glass cuts."
+ ],
+ "maze": [
+  "I took your coat, your bell and your sack. Without them you are just an old man in an undershirt.",
+  "Find them, and the door will open.",
+  "But you are not alone. Remember Rudolph? They all laughed at him. And you watched.",
+  "When you see the red nose, turn off your light."
+ ],
+ "coop": [
+  "This is Pip. For three hundred years he has wrapped your gifts. Do you know his last name?",
+  "His chamber is freezing.",
+  "What you can see, he needs. What he can see, you need.",
+  "In the end, the machine wants blood. It does not matter whose.",
+  "Work together, or watch him freeze."
+ ],
+ "coop_ok": [
+  "Interesting. So you do know how to give."
+ ],
+ "coop_fail": [
+  "Time is up. One more name, crossed off the list."
+ ],
+ "chase": [
+  "The door is open. But so is his.",
+  "Run."
+ ],
+ "final": [
+  "I was lying on the floor beside you all this time. You never even looked at me.",
+  "House number thirteen. A boy wrote to you that his mother was ill, and that they had nothing to heat the house with.",
+  "He did not ask for a toy. He asked for warmth.",
+  "But your list said he had stolen firewood, so you left him a single lump of coal.",
+  "It burned for one hour."
+ ],
+ "choice_two": [
+  "The sleigh can carry only one of you. The other stays in the chair.",
+  "Make your choice."
+ ],
+ "choice_one": [
+  "The sleigh needs heat to start. Burn half of the gifts, and you will live. Or sit in the chair, and every gift will arrive without you.",
+  "Make your choice."
+ ],
+ "secret": [
+  "You put the letter together.",
+  "After all these years, you finally read it.",
+  "Go. The children are waiting."
+ ],
+ "gameover": [
+  "Game over."
+ ]
+}

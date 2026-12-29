@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# build output (node build.js)
+dist/
+jigsanta.zip
+
+# voice cache, rebuilt by tools/voice.py (the finished clips are in src/voice_data.json)
+voice/raw/
+voice/fx/
+
+# local files
+__pycache__/
+*.log
+.env
+.claude/
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,20 @@
+{
+  "name": "jigsanta",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JIGSANTA: The Last Gift, a short browser horror game made for the Snow Vibe game jam",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node build.js && ./play.sh",
+    "test": "node build.js && node tools/bot.js"
+  },
+  "dependencies": {
+    "@fontsource/courier-prime": "^6.0.0",
+    "@fontsource/rubik-wet-paint": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}
