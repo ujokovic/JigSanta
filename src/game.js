@@ -43,13 +43,13 @@ const SAVE = ['pit', 'maze', 'coop', 'chase', 'final'];
 export function persist() { if (G.test || !G.snap || !SAVE.includes(G.name)) return; store.set('save', { level: G.name, ...G.snap, pieces: [...G.pieces], stats: G.stats, time: G.time }); const e = $('sav'); e.textContent = '✔ ' + 'SAVED'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 // mid-chapter save: after dying (or from the menu) you continue from here
 export function checkpoint(flag, val = 1) { G.flags[flag] = val; Object.assign(G.snap, { inv: { ...G.inv }, hp: Math.max(p.hp, 60), limp: p.limp, pip: G.pip, flags: { ...G.flags } }); persist(); }
-export function go(name, keep) {
+export function go(name, keep, via) {
   stopVoice(); G.armFx = ''; if (G.lvl) G.lvl.dispose(); vm.visible = false; scareM && cam.remove(scareM); scareM = null; cam.children.filter(o => o.userData.tmp).forEach(o => cam.remove(o));
   Object.assign(p, { frozen: false, y: 0, eye: 1.62, stam: 1, hidden: false, vx: 0, vz: 0, pitch: 0, locked: null, roll: 0 }); p.light = !!G.inv.light; G.timer = null; G.hud = {}; G.bellCd = 0; G.who = 'santa'; G.global = null; G.holdT = 0; G.shake = 0; G.tape = null; G.listen = false; G.view = null; G.onkey = null; G.holdSaw = false; G.reachT = 0; p.slow = 1;
   const u = R.u; u.hurt.value = u.cold.value = u.glitch.value = 0; u.fade.value = 1; u.sat.value = .85; u.gain.value = 1.25; u.vig.value = 1; R.dir.intensity = 0; R.scene.fog.color.set(0); R.scene.background.set(0); R.scene.fog.density = .09; R.hemi.intensity = .16; R.hemi.color.set(0x8899aa); R.hemi.groundColor.set(0x332211); R.cam.fov = 72; R.cam.updateProjectionMatrix(); A.mus.danger = 0;
   if (!keep) { G.snap = { inv: { ...G.inv }, hp: Math.max(p.hp, 60), limp: p.limp, pip: G.pip, flags: { ...G.flags } }; G.name = name; persist(); }
   ui.obj(''); ui.sub('', '', 0); $('sub').style.opacity = 0; $('code').style.display = 'none'; G.code = null;
-  G.name = name; const L = G.lvl = new Level(R); L.update = () => {}; G.levels[name](L); L.finish(); R.r.compile(R.scene, cam); fade(0, 1);
+  G.name = name; const L = G.lvl = new Level(R); L.update = () => {}; G.via = via || null; G.levels[name](L); if (via && L.place) L.place(); L.finish(); R.r.compile(R.scene, cam); fade(0, via ? .3 : 1);
 }
 export function die(why) { if (G.state !== 'play') return; G.state = 'dead'; stopVoice(); G.stats.deaths++; A.sfx('low'); A.music('sad'); G.lvl.timers = []; $('dead').style.display = 'flex'; $('deadwhy').textContent = why; $('deadt').textContent = 'GAME OVER'; $('deadh').textContent = '[E] continue from last save     [M] menu'; A.playVoice('en_gameover_0'); G.deadAt = performance.now(); }
 export function retry() { $('dead').style.display = 'none'; const s = G.snap; G.inv = { ...s.inv }; p.hp = s.hp; p.limp = s.limp; G.pip = s.pip; G.flags = { ...s.flags }; G.state = 'play'; go(G.name, true); }
@@ -83,7 +83,7 @@ function updLegs(dt, v) {
 /* item flies into the hand */
 export function grab(m, s = .38) { const L = G.lvl, a = m.position.clone(), sc = m.scale.clone(), t = V(); reach(); return L.tween(s, k => { const e = k * k; t.set(-.05, -.22, -.42); cam.localToWorld(t); m.position.lerpVectors(a, t, e); m.position.y += Math.sin(k * Math.PI) * .12; m.scale.copy(sc).multiplyScalar(1 - e * .7); m.rotation.y += .12; }).then(() => { m.visible = false; m.scale.copy(sc); }); }
 /* arrow that shows where to go */
-export function marker(L) { const m = M(Cone(.09, .22, 4), new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false, depthTest: false, transparent: true, opacity: .92 }), 0, 0, 0, Math.PI); m.castShadow = false; m.renderOrder = 9; m.visible = false; L.g.add(m); let b = null; L.upd.push(() => { m.visible = !!b; if (b) { m.position.set(b[0], b[1] + Math.sin(L.t * 5) * .07, b[2]); m.rotation.y = L.t * 2; } }); return q => { b = q; }; }
+export function marker(L) { const m = M(Cone(.09, .22, 4), new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false, depthTest: false, transparent: true, opacity: .92 }), 0, 0, 0, Math.PI); m.castShadow = false; m.renderOrder = 9; m.visible = false; L.g.add(m); let b = null; L.upd.push(() => { m.visible = !!b && !L.inside; if (b) { m.position.set(b[0], b[1] + Math.sin(L.t * 5) * .07, b[2]); m.rotation.y = L.t * 2; } }); return q => { b = q; }; }
 
 /* ---------- input ---------- */
 const lockEl = $('c');
@@ -143,13 +143,14 @@ function interact(dt) {
   else { pr.style.opacity = 0; G.holdT = 0; G.hf = null; if (!down) G.needUp = false; }
 }
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; export { fmt };
-let lastTick = 0, heartT = 0;
+let lastTick = 0, heartT = 0, tabS = '';
 function hud(dt) {
   const L = G.lvl; if (ui.subT > 0) { ui.subT -= dt; if (ui.subT <= 0) $('sub').style.opacity = 0; }
   const z = G.who === 'pip', hp = z ? G.pipHp / 60 * 100 : p.hp; $('hpb').style.width = hp + '%'; $('hpl').textContent = z ? 'PIP' : 'SANTA'; $('stb').style.width = p.stam * 100 + '%'; $('st').style.opacity = p.stam < .99 ? 1 : 0;
   $('hud').style.display = G.hud.off ? 'none' : ''; $('other').style.display = G.hud.other ? '' : 'none'; if (G.hud.other) { $('ohl').textContent = z ? 'SANTA' : 'PIP'; $('ohb').style.width = (z ? p.hp : Math.max(0, G.pipHp) / 60 * 100) + '%'; }
   $('pcs').textContent = G.pieces.size ? `◈ ${G.pieces.size}/5` : ''; $('bell').textContent = G.inv.bell && !z ? (G.bellCd > 0 ? `${'BELL'} ${Math.ceil(G.bellCd)}` : `[Q] ${'BELL'}`) : ''; $('bell').style.opacity = G.bellCd > 0 ? .4 : 1;
-  $('tape').textContent = (G.inv.light && !p.light && G.who === 'santa' && !p.hidden ? '[F] FLASHLIGHT   ' : '') + (L.canTab && L.canTab() ? `[TAB] ${z ? 'SANTA' : 'PIP'}   ` : '') + (G.listen ? 'TAPE PLAYING' : G.tape ? '[R] ' + (G.vtok ? 'STOP TAPE' : 'REPLAY TAPE') : '');
+  $('tape').textContent = (G.inv.light && !p.light && G.who === 'santa' && !p.hidden ? '[F] FLASHLIGHT   ' : '') + (G.listen ? 'TAPE PLAYING' : G.tape ? '[R] ' + (G.vtok ? 'STOP TAPE' : 'REPLAY TAPE') : '');
+  const tb = L.canTab && L.canTab() ? `<kbd>TAB</kbd>SWITCH TO ${z ? 'SANTA' : 'PIP'}` : ''; if (tb !== tabS) $('tab').innerHTML = tabS = tb;
   if (G.bellCd > 0) G.bellCd -= dt;
   if (G.timer) { const t = G.timer; if (!t.stop) t.t -= dt; const el = $('timer'); el.style.display = ''; el.textContent = fmt(Math.max(0, t.t)); el.classList.toggle('red', t.t < 20); const s = Math.floor(t.t); if (s !== lastTick) { lastTick = s; A.sfx('tick', { v: t.t < 20 ? .9 : t.loud ? .55 : .25, wet: .1 }); } if (t.t <= 0) { const f = t.end; G.timer = null; f(); } } else $('timer').style.display = 'none';
   if (p.hp < 35 && G.state === 'play') { heartT -= dt; if (heartT <= 0) { heartT = .55 + p.hp / 60; A.sfx('heart', { v: .7, wet: 0 }); } }

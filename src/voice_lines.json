@@ -47,7 +47,7 @@
   "It burned for one hour."
  ],
  "choice_two": [
-  "The sleigh can carry only one of you. The other stays in the chair.",
+  "Only one of you may leave. The other stays in the chair.",
   "Make your choice."
  ],
  "choice_one": [
@@ -57,7 +57,7 @@
  "secret": [
   "You put the letter together.",
   "After all these years, you finally read it.",
-  "Go. The children are waiting."
+  "Then the game is over. Nobody has to stay. Go. The children are waiting."
  ],
  "gameover": [
   "Game over."

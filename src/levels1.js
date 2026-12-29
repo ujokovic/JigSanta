@@ -26,13 +26,38 @@ export function room(L, x0, z0, x1, z1, h, wm, fm, cm, open = [], noFloor) {
   if (!noFloor) L.box(x0 - t, -.2, z0 - t, x1 + t, 0, z1 + t, fm, { solid: false, skip: 'xXzZy' }); L.box(x0 - t, h, z0 - t, x1 + t, h + .2, z1 + t, cm, { solid: false, skip: 'xXzZY' });
 }
 /* steel door, axis 'x' = plane perpendicular to x */
-export function door(L, x, z, w, h, axis = 'x', open = false) {
+export function door(L, x, z, w, h, axis = 'x', open = false, plain = false) {
   const g = Grp(M(Box(axis === 'x' ? .14 : w, h, axis === 'x' ? w : .14), mmat(0x7d8488, 'metal'), 0, h / 2)); const s = axis === 'x' ? .02 : 0;
   for (const k of [.3, .75]) g.add(M(Box(axis === 'x' ? .2 : w * .96, .08, axis === 'x' ? w * .96 : .2), mmat(0x4a3a2a, 'rust'), 0, h * k)); g.add(M(Tor(.16, .025, 6, 12), mmat(0x888888, 'rust'), axis === 'x' ? -.12 : 0, h * .52, axis === 'x' ? 0 : -.12, 0, axis === 'x' ? P / 2 : 0));
   L.add(g, x, 0, z); const so = axis === 'x' ? L.solid(x - .12, z - w / 2, x + .12, z + w / 2) : L.solid(x - w / 2, z - .12, x + w / 2, z + .12);
-  const sg = [-1, 1].map(s => { const o = textDecal('EXIT', .84, .27, axis === 'x' ? x + s * .18 : x, h + .19, axis === 'x' ? z : z + s * .18, { ry: axis === 'x' ? s * P / 2 : s > 0 ? 0 : P, basic: true, col: '#ffffff', font: '"Courier Prime"' }); o.material.fog = false; o.material.color.set(0x5a1010); L.g.add(o); return o; }), dl = L.light(x, 1.9, z, 0x38ff6a, 4.5, 6.5, { prio: 30, on: false }); const lit = on => { dl.on = on; sg.forEach(o => o.material.color.set(on ? 0x58ff80 : 0x5a1010)); };
-  const d = { g, so, isOpen: false, open(q) { if (d.isOpen) return; d.isOpen = true; lit(true); if (!q) sfx('door', { x, z, range: 26 }); L.tween(q ? .01 : 1.3, k => { g.position.y = k * (h + .05); if (k > .6) so.on = false; }); }, close(fast) { d.isOpen = false; so.on = true; lit(false); L.tween(fast ? .14 : 1, k => { g.position.y = (1 - k) * h; }).then(() => { sfx('slam', { x, z, range: 26 }); G.shake = .35; }); } };
-  if (open) { d.isOpen = true; lit(true); so.on = false; g.position.y = h + .05; } return d;
+  const sg = [-1, 1].map(s => { const o = textDecal('EXIT', .84, .27, axis === 'x' ? x + s * .18 : x, h + .19, axis === 'x' ? z : z + s * .18, { ry: axis === 'x' ? s * P / 2 : s > 0 ? 0 : P, basic: true, col: '#ffffff', font: '"Courier Prime"' }); o.material.fog = false; o.material.color.set(0x5a1010); L.g.add(o); return o; }), dl = L.light(x, 1.9, z, 0x38ff6a, 4.5, 6.5, { prio: 30, on: false }); const lit = on => { dl.on = on && !d.plain; sg.forEach(o => { o.visible = !d.plain; o.material.color.set(on ? 0x58ff80 : 0x5a1010); }); }; let mv = 0;
+  const d = { g, so, plain, isOpen: false, lit, open(q) { const n = ++mv; if (d.isOpen) return; d.isOpen = true; lit(true); if (!q) sfx('door', { x, z, range: 26 }); L.tween(q ? .01 : 1.3, k => { if (n !== mv) return; g.position.y = k * (h + .05); if (k > .6) so.on = false; }); }, close(fast) { const n = ++mv; d.isOpen = false; so.on = true; lit(false); L.tween(fast ? .14 : 1, k => { if (n !== mv) return; g.position.y = (1 - k) * h; }).then(() => { sfx('slam', { x, z, range: 26 }); G.shake = .35; }); } };
+  lit(false); if (open) { d.isOpen = true; lit(true); so.on = false; g.position.y = h + .05; } return d;
+}
+/* Passages between rooms. The same short passage is built at the exit of one room and at the entrance of the next one.
+   The door slams behind you, the bulb flickers, the next room is swapped in while it is dark, and the door ahead opens. */
+const FW = [[1, 0], [0, 1], [-1, 0], [0, -1]], LEN = 3.6;
+function passage(L, x, z, dir, bright) {
+  const [fx, fz] = FW[dir], at = (u, v = 0) => [x + fx * u - fz * v, z + fz * u + fx * v], loc = (X, Z) => [(X - x) * fx + (Z - z) * fz, -(X - x) * fz + (Z - z) * fx];
+  const bx = (u0, u1, v0, v1, y0, y1, m, solid) => { const [a, b] = at(u0, v0), [c, d] = at(u1, v1); L.box(Math.min(a, c), y0, Math.min(b, d), Math.max(a, c), y1, Math.max(b, d), m, { solid }); };
+  bx(-.18, LEN + .18, -1, 1, -.2, -.002, W.fl, false); bx(.1, LEN - .1, -1, 1, 2.4, 2.6, W.con, false); for (const s of [-1, 1]) { bx(.1, LEN - .1, s, s * 1.2, 0, 2.6, W.con, true); for (const u of [.1, LEN - .2]) bx(u, u + .1, s * .65, s, 0, 2.4, W.con, true); } for (const u of [.1, LEN - .2]) bx(u, u + .1, -.65, .65, 2.2, 2.4, W.con, false);
+  const ax = !(dir % 2), pipe = (v, y, r) => { const [a, b] = at(LEN / 2, v); L.g.add(M(Cyl(r, r, LEN - .4, 7), W.ru, a, y, b, ax ? 0 : P / 2, 0, ax ? P / 2 : 0)); }; pipe(-.9, 2.2, .06); pipe(-.92, 2.02, .035); pipe(.93, .16, .045);
+  const [cx, cz] = at(LEN / 2), bulb = M(Sph(.07, 7, 5), glow(0xffd9a8, 2.4), cx, 2.24, cz), l = L.light(cx, 2.05, cz, bright ? 0xe2efff : 0xffc890, bright ? 4.5 : 2.6, bright ? 7 : 5, { prio: 60 }); bulb.castShadow = false; L.g.add(M(Cyl(.1, .15, .1, 8), mmat(0x333333), cx, 2.34, cz), bulb);
+  return { at, loc, axis: ax ? 'x' : 'z', yaw: Math.atan2(-fx, -fz), mid: at(LEN / 2), power(on) { l.on = bulb.visible = on; } };
+}
+export function exitTo(L, D, x, z, dir, next, { seal, wait = .5, bright } = {}) {
+  const c = passage(L, x, z, dir, bright), [a, b] = c.at(LEN); door(L, a, b, 1.3, 2.2, c.axis, false, true); L.exitAt = c.mid; let on = false;
+  L.upd.push(async () => {
+    if (on || G.who !== 'santa' || G.state !== 'play') return; const [u, v] = c.loc(p.x, p.z); if (u < 1 || u > LEN || Math.abs(v) > 1) return;
+    on = true; L.sealed = true; L.update = () => {}; G.timer = null; G.global = null; ui.obj(''); D.close(true); if (seal) await seal(c); await L.wait(wait);
+    for (const s of [0, 1, 0]) { c.power(!!s); sfx('buzz', { v: .35 }); await L.wait(s ? .13 : .06); } await fade(1, .1);
+    const [U, V2] = c.loc(p.x, p.z); go(next, false, { u: U, v: V2, yaw: p.yaw - c.yaw, pitch: p.pitch, light: p.light, stam: p.stam });
+  }); return c;
+}
+export function enterFrom(L, x, z, dir, { D, keep } = {}) {
+  const [fx, fz] = FW[dir], c = passage(L, x - fx * LEN, z - fz * LEN, dir), via = G.via; door(L, ...c.at(0), 1.3, 2.2, c.axis); if (D) { D.plain = true; D.lit(D.isOpen); } else D = door(L, x, z, 1.3, 2.2, c.axis, false, true); L.enterAt = c.at(LEN + 1.1); if (!via) return c;
+  L.inside = true; L.place = () => { const [a, b] = c.at(via.u, via.v); Object.assign(p, { x: a, z: b, yaw: via.yaw + c.yaw, pitch: via.pitch, light: via.light, stam: via.stam }); };
+  (async () => { c.power(false); await L.wait(.16); for (const s of [1, 0, 1]) { c.power(!!s); sfx('buzz', { v: .3 }); await L.wait(s ? .12 : .07); } await L.wait(.35); D.open(); await L.until(() => c.loc(p.x, p.z)[0] > LEN + .8); L.inside = false; if (!keep) D.close(true); })(); return c;
 }
 const takePiece = i => { G.pieces.add(i); persist(); sfx('piece'); ui.toast(`Letter fragment ${G.pieces.size}/5`); say('', PIECES[i], 5.5); };
 export function piece(L, i, x, y, z, who) { if (G.pieces.has(i)) return; const m = L.add(MD.pieceM(), x, y, z), l = L.light(x, y + .2, z, 0xffc040, .7, 2.6); L.upd.push(dt => { m.rotation.y += dt * 1.4; m.position.y = y + Math.sin(L.t * 2) * .04; }); const it = L.item(x, y, z, 'Puzzle piece', () => { it.on = false; grab(m); l.on = false; takePiece(i); }, { who, r: 2.4 }); return it; }
@@ -41,12 +66,32 @@ export const crate = (L, x, z, s = .7, h = .7, solid = true) => L.box(x - s / 2,
 /* TV with the doll face */
 export function tvSet(L, x, y, z, ry) { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace; const g = c.getContext('2d'), m = new THREE.MeshBasicMaterial({ map: tx }); const o = L.add(MD.tv(m), x, y, z, ry); const s = { o, on: false, l: L.light(x + Math.sin(ry) * .7, y + .4, z + Math.cos(ry) * .7, 0x9fc4d8, 0, 5) }; let k = 0; g.fillStyle = '#000'; g.fillRect(0, 0, 64, 48);
   L.upd.push(dt => { k += dt; if (k < .07) return; k = 0; if (!s.on) { g.fillStyle = '#050505'; g.fillRect(0, 0, 64, 48); s.l.i = 0; tx.needsUpdate = true; return; } s.l.i = rnd(.8, 1.4); g.fillStyle = '#26343a'; g.fillRect(0, 0, 64, 48); const j = Math.abs(Math.sin(L.t * 11)) * 4; g.fillStyle = '#10090c'; g.fillRect(16, 2, 32, 16); g.fillStyle = '#dcd8cc'; g.beginPath(); g.ellipse(32, 23, 15, 18, 0, 0, 7); g.fill(); g.fillStyle = '#0a0506'; g.fillRect(22, 14, 8, 7); g.fillRect(35, 14, 8, 7); g.fillStyle = '#ff2a1a'; g.fillRect(25, 16, 3, 3); g.fillRect(38, 16, 3, 3); g.strokeStyle = '#b01418'; g.lineWidth = 1.4; for (const X of [22, 43]) { g.beginPath(); for (let a = 0; a < 12; a += .4) g.lineTo(X + Math.cos(a) * a * .36, 27 + Math.sin(a) * a * .36); g.stroke(); } g.fillStyle = '#7a0a0c'; g.fillRect(27, 33, 11, 3 + j); g.fillStyle = '#e9e2c8'; g.fillRect(27, 33, 11, 2); g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 48; i += 3) g.fillRect(0, i, 64, 1); for (let i = 0; i < 90; i++) { const v = irnd(60, 220); g.fillStyle = `rgba(${v},${v},${v},.4)`; g.fillRect(irnd(0, 63), irnd(0, 47), 2, 1); } tx.needsUpdate = true; }); return s; }
-export function chain(L, ax, ay, az, n = 26) { const im = new THREE.InstancedMesh(Tor(.045, .012, 4, 7), mmat(0x777777, 'rust'), n); im.frustumCulled = false; L.g.add(im); const o = new THREE.Object3D(); im.userData.set = (x, y, z) => { for (let i = 0; i < n; i++) { const k = i / (n - 1), s = Math.sin(k * P); o.position.set(lerp(ax, x, k) + Math.sin(k * 9) * s * .22, Math.max(.02, lerp(ay, y, k) - s * .5), lerp(az, z, k) + Math.cos(k * 7) * s * .22); o.rotation.set(P / 2 + i % 2 * 1.2, i, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } im.instanceMatrix.needsUpdate = true; }; return im; }
+/* chain: oval links, each one threaded through the next. Fixed at the ankle, runs out of the anchor as far as needed */
+const LINK = .1, WIRE = .014, BEND = .036; let linkGeo;
+class Oval extends THREE.Curve { getPoint(t, o = V()) { const h = LINK / 2 + WIRE - BEND, a = P * BEND, per = 4 * h + 2 * a; let d = (t % 1) * per; if (d < 2 * h) return o.set(d - h, BEND, 0); d -= 2 * h; if (d < a) return o.set(h + Math.sin(d / BEND) * BEND, Math.cos(d / BEND) * BEND, 0); d -= a; if (d < 2 * h) return o.set(h - d, -BEND, 0); d -= 2 * h; return o.set(-h - Math.sin(d / BEND) * BEND, -Math.cos(d / BEND) * BEND, 0); } }
+export function chain(L, ax, ay, az, max = 100) {
+  linkGeo = linkGeo || new THREE.TubeGeometry(new Oval(), 14, WIRE, 5, true); const im = new THREE.InstancedMesh(linkGeo, mmat(0xb4aea6, 'metal'), max); im.frustumCulled = false; im.count = 0; L.g.add(im);
+  const N = 90, FL = .034, pt = Array.from({ length: N + 1 }, () => V()), A0 = V(), B0 = V(), t = V(), s = V(), w = V(), n = V(), m = new THREE.Matrix4(); let lx = 1e9, ly, lz;
+  im.userData.set = (x, y, z) => {
+    if (Math.abs(x - lx) + Math.abs(y - ly) + Math.abs(z - lz) < .0005) return; lx = x; ly = y; lz = z;
+    const dx = x - ax, dz = z - az, D = Math.max(.01, Math.hypot(dx, dz)), loose = clamp((4.9 - D) / 1.5, .12, 1), sag = lerp(.3, .9, loose); n.set(-dz / D, 0, dx / D);
+    // the curve from the ankle to the anchor: hangs, lies on the floor, snakes a little
+    for (let i = 0; i <= N; i++) { const k = i / N, d = (1 - k) * D, e = Math.min(1, d / .7, (D - d) / .7), o = Math.sin(d * 3.1 + .4) * .13 * loose * e * e * (3 - 2 * e); pt[i].set(lerp(x, ax, k) + n.x * o, Math.max(Math.min(FL, y), lerp(y, ay, k) - sag * 4 * k * (1 - k)), lerp(z, az, k) + n.z * o); }
+    // walk along it in steps of exactly one link
+    let c = 0, seg = 0; A0.copy(pt[0]);
+    while (c < max) {
+      while (seg < N && pt[seg + 1].distanceTo(A0) < LINK) seg++; if (seg >= N) break;
+      let a = 0, b = 1; for (let q = 0; q < 12; q++) { const h = (a + b) / 2; B0.lerpVectors(pt[seg], pt[seg + 1], h); if (B0.distanceTo(A0) < LINK) a = h; else b = h; }
+      t.subVectors(B0, A0).normalize(); s.copy(n).addScaledVector(t, -n.dot(t)).normalize(); w.crossVectors(t, s); const r = c % 2 ? P / 4 : -P / 4, cs = Math.cos(r), sn = Math.sin(r);
+      m.makeBasis(t, V(s.x * cs + w.x * sn, s.y * cs + w.y * sn, s.z * cs + w.z * sn), V(w.x * cs - s.x * sn, w.y * cs - s.y * sn, w.z * cs - s.z * sn)); m.setPosition((A0.x + B0.x) / 2, (A0.y + B0.y) / 2, (A0.z + B0.z) / 2); im.setMatrixAt(c++, m); A0.copy(B0);
+    }
+    im.count = c; im.instanceMatrix.needsUpdate = true;
+  }; return im;
+}
 
 /* bathroom - used at the start and at the end */
-export function bathroom(L) {
-  room(L, -5, -4, 5, 4, 3.1, W.tile, W.tf, W.con, [{ s: 'x1', a: -.65, b: .65, h: 2.2 }]); const D = door(L, 5.15, 0, 1.3, 2.2);
-  L.box(5.3, -.2, -1, 8, 0, 1, W.fl, { solid: false }); L.box(5.3, 0, -1.2, 8, 2.6, -1, W.con); L.box(5.3, 0, 1, 8, 2.6, 1.2, W.con); L.box(5.3, 2.4, -1, 8, 2.6, 1, W.con, { solid: false }); L.box(8, 0, -1, 8.2, 2.6, 1, W.con);
+export function bathroom(L, link) {
+  room(L, -5, -4, 5, 4, 3.1, W.tile, W.tf, W.con, [{ s: 'x1', a: -.65, b: .65, h: 2.2 }]); const D = door(L, 5.15, 0, 1.3, 2.2); const way = link(D);
   // bathtub
   L.box(-4.9, 0, 2.5, -2.9, .62, 2.62, W.cer); L.box(-4.9, 0, 3.75, -2.9, .62, 3.87, W.cer); L.box(-4.98, 0, 2.5, -4.86, .62, 3.87, W.cer); L.box(-3.02, 0, 2.5, -2.9, .62, 3.87, W.cer); L.box(-4.9, .1, 2.6, -2.9, .2, 3.8, W.cer, { solid: false }); L.solid(-4.9, 2.6, -2.9, 3.8, false); const water = L.add(M(Box(1.84, .03, 1.13), mmat(0x4a0707, null), -3.94, .47, 3.185)); L.g.add(bloodDecal(.5, -3.5, .012, 2.2), bloodDecal(.35, -4.3, .012, 2.05));
   // toilet
@@ -57,7 +102,7 @@ export function bathroom(L) {
   L.g.add(bloodDecal(2.4, .9, .012, .1));
   L.g.add(M(Box(1.5, .06, .2), mmat(0x777777), 0, 3.05, 0)); const tube = M(Box(1.4, .05, .1), glow(0xdfffe6, 2)); tube.position.set(0, 3.0, 0); tube.castShadow = false; L.g.add(tube);
   const lamp = L.light(0, 2.75, 0, 0xcfe8c8, 9, 11, { flick: .16 }), lamp2 = L.light(-3.2, 2.6, 0, 0xcfe8c8, 4.5, 8, { flick: .1 });
-  return { D, lid, water, lamp, lamp2, tube, set(on) { lamp.on = lamp2.on = tube.visible = on; } };
+  return { D, way, lid, water, lamp, lamp2, tube, set(on) { lamp.on = lamp2.on = tube.visible = on; } };
 }
 
 /* recorder you pick up yourself; heard = end of the FIRST listen, only then the timer starts and other things work */
@@ -67,8 +112,8 @@ export function recorder(L, id, x, y, z, { ry = .5, who, play = true, arrow = tr
 export const levels = {};
 /* =========================== 1. BATHROOM =========================== */
 levels.bath = L => {
-  const B = bathroom(L); music('drone'); Object.assign(p, { x: -3.6, z: 1.9, yaw: -.9, pitch: -.35, eye: .5, roll: .5, hp: 100, limp: false }); G.R.hemi.intensity = .2;
-  L.leash = { x: -4.6, z: 0, r: 4.45 }; const ch = chain(L, -4.9, .3, 0); L.add(M(Tor(.09, .02, 5, 10), W.ru, -4.86, .3, 0, 0, P / 2)); L.upd.push(() => { if (L.leash) ch.userData.set(G.ankle.x || p.x, G.ankle.y + .06, G.ankle.z || p.z); });
+  const B = bathroom(L, D => exitTo(L, D, 5.15, 0, 0, 'pit')); music('drone'); Object.assign(p, { x: -3.6, z: 1.9, yaw: -.9, pitch: -.35, eye: .5, roll: .5, hp: 100, limp: false }); G.R.hemi.intensity = .2;
+  L.leash = { x: -4.6, z: 0, r: 4.45 }; const ch = chain(L, -5.12, .3, 0); L.add(M(Tor(.085, .024, 6, 14), W.ru, -4.975, .3, 0, 0, P / 2)); L.add(M(Cyl(.08, .08, .012, 14), W.blk, -4.99, .3, 0, 0, 0, P / 2)); L.upd.push(() => { if (L.leash) ch.userData.set(G.ankle.x || p.x, G.ankle.y + .06, G.ankle.z || p.z); });
   const body = L.add(MD.corpse(), 1.0, 0, .1, P / 2 + .3); const rec = L.add(Grp(M(Box(.2, .06, .13), mmat(0x26282a)), M(Box(.09, .01, .05), mmat(0x8a8a80, null), 0, .035)), -.25, .05, .25, .5);
   // code
   const ids = shuffle(SYM).slice(0, 3), code = ids.map(() => irnd(1, 9)), order = shuffle([0, 1, 2]); L.code = order.map(i => code[i]); L.g.add(bloodDecal(.7, -3.7, .012, 1.0), bloodDecal(.5, -3.9, .013, .1), bloodDecal(.6, -3.9, .012, -.8), bloodDecal(.4, -4.585, .8, -1.65, { rx: 0, ry: P / 2 })); const spots = [[-4.98, 1.75, -.75, P / 2], [-4.98, 1.75, 1.95, P / 2], [.1, 1.75, -3.98, 0], [1.9, 1.75, -3.98, 0], [-3.6, 1.85, 3.98, P], [-.3, 1.85, 3.98, P], [1.55, 1.85, 3.98, P]];
@@ -125,17 +170,17 @@ levels.bath = L => {
   const rc = L.item(-.25, .08, .25, 'Take the recorder', async () => { rc.on = false; grab(rec); started = true; checkpoint('woke'); sfx('pickup'); music('trap'); if (G.flags.bathHeard) G.tape = 'bath'; else { await firstListen('bath'); if (!G.flags.bathHeard) checkpoint('bathHeard'); } if (L.out || !L.leash) return; sfx('buzz'); G.timer = { t: 180, end: () => die('You froze. Outside, the children are waiting, and the clock is ticking.') }; L.total = G.timer.t; if (!got && L.leash && !hasSaw) ui.obj('Free yourself. The hacksaw is in the toilet tank'); }, { r: 2.6 });
   L.rec = { it: rc, get taken() { return started; } };
   const nag = [[125, () => santaSay('My fingers are going numb...')], [85, () => hasSaw ? santaSay('The saw is right here. I just... need the courage.') : santaSay('The toilet tank. He said a hacksaw...')], [45, () => santaSay('No time for codes! I have to do it now!')], [22, () => santaSay('Better a leg... than all the gifts.')]];
-  L.update = dt => { if (L.cutting && sawM.visible) sawM.position.z += (L.sz - sawM.position.z) * Math.min(1, dt * 16); if (!light) for (const d of digs) d.material.opacity = clamp((L.t - L.offT - 1.2) / 2.2, 0, 1); if (G.timer && !got && !L.cutting && nag.length && G.timer.t < nag[0][0]) nag.shift()[1]();  if (G.timer && L.leash) u.cold.value = clamp(1 - G.timer.t / L.total, 0, 1) * .75; if (Math.random() < dt * .25) sfx('drip', { x: -4, z: -2, range: 14 }); if (p.x > 5.9) go('pit'); };
+  L.update = dt => { if (L.cutting && sawM.visible) sawM.position.z += (L.sz - sawM.position.z) * Math.min(1, dt * 16); if (!light) for (const d of digs) d.material.opacity = clamp((L.t - L.offT - 1.2) / 2.2, 0, 1); if (G.timer && !got && !L.cutting && nag.length && G.timer.t < nag[0][0]) nag.shift()[1]();  if (G.timer && L.leash) u.cold.value = clamp(1 - G.timer.t / L.total, 0, 1) * .75; if (Math.random() < dt * .25) sfx('drip', { x: -4, z: -2, range: 14 }); };
   (async () => { if (G.flags.woke) { Object.assign(p, { eye: 1.62, roll: 0, pitch: -.05 }); ui.obj('Take the recorder. The code is different now'); return; } p.frozen = true; await L.wait(1); ui.title('CHAPTER ONE', 'THE BATHROOM'); await L.wait(1.2); await L.tween(2.4, k => { p.eye = lerp(.5, 1.62, k * k * (3 - 2 * k)); p.roll = lerp(.5, 0, k); p.pitch = lerp(-.35, -.05, k); }); p.frozen = false; await santaSay('Where... where am I? Pip? PIP?!'); ui.obj('Someone is holding a recorder. Approach the body'); await santaSay('My leg is chained.'); })();
 };
 
 /* =========================== 2. CORRIDOR + NUTCRACKER =========================== */
 levels.pit = L => {
-  room(L, 0, -1.3, 20, 1.3, 2.7, W.con, W.fl, W.con, [{ s: 'x1', a: -.65, b: .65, h: 2.2 }]);
+  room(L, 0, -1.3, 20, 1.3, 2.7, W.con, W.fl, W.con, [{ s: 'x0', a: -.65, b: .65, h: 2.2 }, { s: 'x1', a: -.65, b: .65, h: 2.2 }]); enterFrom(L, -.15, 0, 0);
   room(L, 20.3, -4.6, 30, 4.6, 3.6, W.br, W.fl, W.con, [{ s: 'x0', a: -.65, b: .65, h: 2.2 }, { s: 'x1', a: -.65, b: .65, h: 2.2 }], true);
-  const px0 = 22.7, px1 = 28.1, pz0 = -2.9, pz1 = 2.9; const fl = (a, b, c, d) => L.box(a, -.8, b, c, 0, d, W.fl, { solid: false }); fl(20, -4.9, px0, 4.9); fl(px1, -4.9, 30.3, 4.9); fl(px0, -4.9, px1, pz0); fl(px0, pz1, px1, 4.9); L.box(px0, -.9, pz0, px1, -.62, pz1, W.blk, { solid: false }); L.box(30.3, -.2, -1, 33, 0, 1, W.fl, { solid: false }); L.box(30.3, 0, -1.2, 33, 2.6, -1, W.con); L.box(30.3, 0, 1, 33, 2.6, 1.2, W.con); L.box(30.3, 2.4, -1, 33, 2.6, 1, W.con, { solid: false });
+  const px0 = 22.7, px1 = 28.1, pz0 = -2.9, pz1 = 2.9; const fl = (a, b, c, d) => L.box(a, -.8, b, c, 0, d, W.fl, { solid: false }); fl(20, -4.9, px0, 4.9); fl(px1, -4.9, 30.3, 4.9); fl(px0, -4.9, px1, pz0); fl(px0, pz1, px1, 4.9); L.box(px0, -.9, pz0, px1, -.62, pz1, W.blk, { solid: false });
   L.ground = (x, z) => x > px0 && x < px1 && z > pz0 && z < pz1 ? -.42 : 0;
-  const D1 = door(L, 20.15, 0, 1.3, 2.2), D2 = door(L, 30.15, 0, 1.3, 2.2);
+  const D1 = door(L, 20.15, 0, 1.3, 2.2), D2 = door(L, 30.15, 0, 1.3, 2.2); exitTo(L, D2, 30.15, 0, 0, 'maze');
   // ornaments
   const cols = [0xb01818, 0xc9a13a, 0x1f6b3a, 0x2a4a9a, 0x9a9aa8, 0x7a1a5a], N = 1500, im = new THREE.InstancedMesh(Sph(.1, 6, 4), new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 90, specular: 0x999999, flatShading: true }), N), o = new THREE.Object3D(), c = new THREE.Color(), balls = [];
   const put = (i, b, y) => { o.position.set(b.x, y, b.z); o.rotation.set(b.r + b.x * 5, b.z * 5, 0); o.scale.setScalar(b.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); };
@@ -171,7 +216,7 @@ levels.pit = L => {
   else {
     music('drone'); Object.assign(p, { x: .6, z: 0, yaw: -P / 2 }); const f = L.add(MD.flashlight(), 2.2, .74, -.85, .6); const it = L.item(2.2, .8, -.85, 'Flashlight', () => { it.on = false; grab(f); G.inv.light = true; p.light = true; sfx('click'); sfx('pickup'); ui.toast('[F] toggle flashlight'); hall[1].flick = 1.2; ui.obj('Follow the corridor'); }); ui.obj('Take the flashlight from the crate'); let st = 0;
     L.update = () => {
-      if (p.x < .4) p.x = .4;
+      if (p.x < .4 && !L.inside) p.x = .4;
       if (st === 0 && p.x > 3.6 && !G.inv.light) { p.x = 3.6; if (!L.w1 || L.t > L.w1) { L.w1 = L.t + 4; santaSay('Pitch black. I need that flashlight.'); } }
       if (st === 0 && p.x > 7) { st = 1; (async () => { L.doll = 1; hall.forEach(l => l.on = false); sfx('buzz'); p.light = false; await L.wait(.8); sfx('squeak', { x: 16, z: 0, range: 30, v: 1.6 }); await L.wait(1.1); doll.visible = true; hall[2].on = true; sfx('low'); const u0 = 17.5; let sq = 0; await L.tween(3.4, k => { doll.position.x = lerp(u0, Math.max(p.x + 3.1, 11), k); const w = doll.userData; w.wheels.forEach(x => x.rotation.x += .12); w.lL.rotation.x = -.9 + Math.sin(k * 40) * .3; w.lR.rotation.x = -.9 - Math.sin(k * 40) * .3; if (Math.floor(k * 7) !== sq) { sq = Math.floor(k * 7); sfx('squeak', { x: doll.position.x, z: 0, range: 22, v: 1.5 }); } }); p.light = true; sfx('click'); hall[2].on = false; await L.wait(.5); sfx('laugh', { x: doll.position.x, z: 0, v: 1.4 }); await L.tween(1.4, k => { doll.userData.jaw.position.y = .02 - Math.abs(Math.sin(k * 22)) * .05; doll.userData.head.rotation.z = Math.sin(k * 9) * .2; }); p.light = false; sfx('buzz'); await L.wait(.9); doll.visible = false; p.light = true; hall.forEach(l => l.on = true); st = 2; santaSay('It is gone...'); })(); }
       if (st === 1 && p.x > doll.position.x - 1.2 && doll.visible) p.x = doll.position.x - 1.2;
@@ -179,7 +224,6 @@ levels.pit = L => {
       if (st === 3 && p.x > 21.6) { st = 4; (async () => { D1.close(true); sfx('gas'); await L.wait(.4); santaSay('Gas... I cannot...'); p.slow = .35; await L.tween(2.4, k => { u.fade.value = k; p.roll = k * .5; u.sat.value = .85 * (1 - k); }); u.sat.value = .85; p.slow = 1; trap(); })(); }
     };
   }
-  const old = L.update; L.update = dt => { old(dt); if (p.x > 31) go('maze'); };
 };
 
 /* =========================== 3. MAZE =========================== */
@@ -190,8 +234,8 @@ levels.maze = L => {
   const bfs = (sx, sz) => { const d = new Array(N * N).fill(1e9), q = [[sx, sz]]; d[key(sx, sz)] = 0; while (q.length) { const [x, z] = q.shift(); D4.forEach((v, i) => { if (!open[key(x, z)][i]) return; const k = key(x + v[0], z + v[1]); if (d[k] > 1e8) { d[k] = d[key(x, z)] + 1; q.push([x + v[0], z + v[1]]); } }); } return d; };
   const ds = bfs(0, sz), ez = irnd(1, N - 2), wm = (x, z) => [W.br, W.con, W.me, W.tile][(x < N / 2 ? 0 : 1) + (z < N / 2 ? 0 : 2)], t = .13;
   L.box(-.2, -.2, -.2, N * S + .2, 0, N * S + .2, W.fl, { solid: false, skip: 'xXzZy' }); L.box(-.2, H, -.2, N * S + .2, H + .2, N * S + .2, W.con, { solid: false, skip: 'xXzZY' });
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const o = open[key(x, z)], m = wm(x, z); if (!o[0] && !(x === N - 1 && z === ez)) L.box((x + 1) * S - t, 0, z * S - t, (x + 1) * S + t, H, (z + 1) * S + t, m); if (!o[1]) L.box(x * S - t, 0, (z + 1) * S - t, (x + 1) * S + t, H, (z + 1) * S + t, m); if (x === 0) L.box(-t, 0, z * S - t, t, H, (z + 1) * S + t, m); if (z === 0) L.box(x * S - t, 0, -t, (x + 1) * S + t, H, t, m); }
-  const ex = N * S, eZ = cx(ez); L.box(ex - t, 0, ez * S, ex + t, H, eZ - .65, W.me); L.box(ex - t, 0, eZ + .65, ex + t, H, (ez + 1) * S, W.me); L.box(ex - t, 2.2, eZ - .65, ex + t, H, eZ + .65, W.me, { solid: false }); const D = door(L, ex, eZ, 1.3, 2.2); L.box(ex, -.2, eZ - 1, ex + 4, 0, eZ + 1, W.fl, { solid: false }); L.box(ex, 0, eZ - 1.2, ex + 4, H, eZ - .8, W.con); L.box(ex, 0, eZ + .8, ex + 4, H, eZ + 1.2, W.con); L.box(ex, 2.3, eZ - 1, ex + 4, H, eZ + 1, W.con, { solid: false });
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const o = open[key(x, z)], m = wm(x, z); if (!o[0] && !(x === N - 1 && z === ez)) L.box((x + 1) * S - t, 0, z * S - t, (x + 1) * S + t, H, (z + 1) * S + t, m); if (!o[1]) L.box(x * S - t, 0, (z + 1) * S - t, (x + 1) * S + t, H, (z + 1) * S + t, m); if (x === 0 && z !== sz) L.box(-t, 0, z * S - t, t, H, (z + 1) * S + t, m); if (x === 0 && z === sz) { L.box(-t, 0, z * S - t, t, H, cx(z) - .65, m); L.box(-t, 0, cx(z) + .65, t, H, (z + 1) * S + t, m); L.box(-t, 2.2, cx(z) - .65, t, H, cx(z) + .65, m, { solid: false }); } if (z === 0) L.box(x * S - t, 0, -t, (x + 1) * S + t, H, t, m); }
+  const ex = N * S, eZ = cx(ez); L.box(ex - t, 0, ez * S, ex + t, H, eZ - .65, W.me); L.box(ex - t, 0, eZ + .65, ex + t, H, (ez + 1) * S, W.me); L.box(ex - t, 2.2, eZ - .65, ex + t, H, eZ + .65, W.me, { solid: false }); const D = door(L, ex, eZ, 1.3, 2.2); enterFrom(L, 0, cx(sz), 0); exitTo(L, D, ex, eZ, 0, 'coop', { seal: () => { RD.active = false; rl.on = rm.visible = false; A.mus.danger = 0; } });
   const cells = shuffle([...Array(N * N).keys()]), used = new Set([key(0, sz), key(N - 1, ez)]); const take = f => { const c = cells.find(k => !used.has(k) && f(k % N, k / N | 0, ds[k])); if (c === undefined) return cells.find(k => !used.has(k)) ?? 0; used.add(c); return c; };
   const pos = k => [cx(k % N), cx(k / N | 0)]; const far = (list, m) => (x, z, d) => d >= m && list.every(k => Math.abs(k % N - x) + Math.abs((k / N | 0) - z) >= 4);
   const want = [['coat', MD.coatM(), 'Your coat', 0xff5040, 1.0], ['bell', MD.bellM(), 'Your bell', 0xffd060, .72], ['sack', MD.sack(.8), 'Your sack', 0x60ff90, .7]], got = {}; const itc = [];
@@ -227,7 +271,7 @@ levels.maze = L => {
     MD.walkAnim(rm, dt, sp, RD.state === 'chase' ? 1.1 : 0); hoof -= dt * sp; if (hoof < 0) { hoof = 1.25; sfx('hoof', { x: RD.x, z: RD.z, range: 15, v: 1.1, wet: .5 }); }
     if (d < .95 && !p.hidden && RD.calm <= 0 && los) caught();
   });
-  let bz = 0; L.update = dt => { if (p.hidden && L.t - (L.hidT || 0) > .4) { ui.hid = 1; const pr = { label: 'Leave the locker', use: () => { G.global = null; leave(); } }; if (!G.global) G.global = pr; } else if (!p.hidden) { L.hidT = L.t; if (G.global) G.global = null; } if (count() === 3) { bz -= dt; if (bz < 0) { bz = 2.6; sfx('buzz', { x: ex, z: eZ, range: 34, v: 1.3 }); } } if (rc && (!rc.taken || G.listen)) { const dx = p.x - cx(0), dz = p.z - cx(sz), d = Math.hypot(dx, dz); if (d > 2) { p.x = cx(0) + dx / d * 2; p.z = cx(sz) + dz / d * 2; if (!rc.taken) recFirst(); } } else if (!RD.active && L.t > (L.goT ||= L.t) + 45) spawnR(); if (p.x > ex + 1.6) go('coop'); };
+  let bz = 0; L.update = dt => { if (p.hidden && L.t - (L.hidT || 0) > .4) { ui.hid = 1; const pr = { label: 'Leave the locker', use: () => { G.global = null; leave(); } }; if (!G.global) G.global = pr; } else if (!p.hidden) { L.hidT = L.t; if (G.global) G.global = null; } if (count() === 3) { bz -= dt; if (bz < 0) { bz = 2.6; sfx('buzz', { x: ex, z: eZ, range: 34, v: 1.3 }); } } if (L.inside) { if (G.global) G.global = null; } else if (rc && (!rc.taken || G.listen)) { const dx = p.x - cx(0), dz = p.z - cx(sz), d = Math.hypot(dx, dz); if (d > 2) { p.x = cx(0) + dx / d * 2; p.z = cx(sz) + dz / d * 2; if (!rc.taken) recFirst(); } } else if (!RD.active && L.t > (L.goT ||= L.t) + 45) spawnR(); };
   crate(L, cx(0) + 1.05, cx(sz) - 1.05, .5, .55); const rc = G.flags.mazeHeard ? null : recorder(L, 'maze', cx(0) + 1.05, .58, cx(sz) - 1.05);
   Object.assign(p, { x: cx(0), z: cx(sz), yaw: -P / 2 + (rc ? .5 : 0) }); G.R.hemi.intensity = .01; music('maze'); rc ? ui.obj('Take the recorder (under the arrow)') : upObj(); if (count() === 3) { D.open(true); exl.color = 0x30ff50; } if (count()) L.wait(6).then(spawnR); L.wait(1).then(() => { ui.title('CHAPTER THREE', 'THE MAZE'); return L.wait(rc ? 0 : 1.5); }).then(() => { if (rc) return rc.heard; G.tape = 'maze'; }).then(() => { if (!G.flags.mazeHeard) checkpoint('mazeHeard'); upObj(); G.timer = { t: 300, end: () => die('The gates came down. The maze keeps what it catches.') }; });
 };
