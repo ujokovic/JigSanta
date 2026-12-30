@@ -76,7 +76,7 @@ function updLegs(dt, v) {
   const z = G.who === 'pip', on = G.state === 'play' && !G.view && !p.hidden && G.name !== 'sleigh', m = legs[z ? 'pip' : 'santa']; legs.santa.visible = on && !z; legs.pip.visible = on && z; if (!on) return;
   const f = m.fp, sit = p.eye < (z ? 1 : 1.35), [A1, B1] = f.legs; f.ph += dt * v * 3.3; const want = sit ? 0 : clamp((-p.pitch - .15) / .6, 0, 1); f.look += (want - f.look) * Math.min(1, dt * 9); const sw = clamp(v * .26, 0, .55);
   let ext = 0; for (const [l, s] of [[A1, 1], [B1, -1]]) { const a = Math.sin(f.ph) * s; let t = f.look * .62 + a * sw, k = -f.look * .4 - Math.max(0, Math.cos(f.ph) * s) * sw * 1.3; if (!z && s < 0 && p.limp) { t = f.look * .5 + a * sw * .8; k = -f.look * .12; } if (sit) { t = Math.PI / 2 - .05; k = 0; } l.th.rotation.x = t; l.th.rotation.z = sit ? (s > 0 ? -.1 : .06) : 0; l.sh.rotation.x = k; l.ft.rotation.x = sit ? 0 : -(t + k) * .85; ext = Math.max(ext, .4 * Math.cos(t) + .36 * Math.cos(t + k)); }
-  f.b.position.y = sit ? 0 : ext - .76; m.position.set(p.x, p.y + (sit ? Math.max(.12, p.eye - .8) - (f.HIP - .04) * f.k : 0), p.z); m.rotation.y = p.yaw;
+  f.b.position.y = sit ? 0 : ext - .76; m.position.set(p.x, p.y + (sit ? Math.max(.12, p.eye - .8) - (f.HIP - .04) * f.k : 0), p.z); m.rotation.y = p.locked && p.locked.body !== undefined ? p.locked.body : p.yaw;
   if (!z) { const c = !!G.inv.coat; f.torso.material = fpTop(c ? 0x8f1414 : 0x9b9586); f.hem.visible = f.buckle.visible = c; const l = G.lvl; B1.low.visible = !p.limp; B1.stump.visible = !!p.limp; B1.shackle.visible = !!(l && l.leash); }
   B1.ft.getWorldPosition(G.ankle); G.ankle.y = Math.max(.06, G.ankle.y);
 }
@@ -89,12 +89,13 @@ export function marker(L) { const m = M(Cone(.09, .22, 4), new THREE.MeshBasicMa
 const lockEl = $('c');
 export function lock() { try { const r = lockEl.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === lockEl; if (!G.locked && G.state === 'play' && G.wasLocked) pause(true); G.wasLocked = G.locked; });
-document.addEventListener('mousemove', e => { if (!G.locked || G.state !== 'play') return; const mx = e.movementX, my = e.movementY; if (Math.abs(mx) > 350 || Math.abs(my) > 350) return; G.mx = (G.mx || 0) + mx; G.my = (G.my || 0) + my; if (p.frozen || G.code) return; p.yaw -= mx * .0022; p.pitch = clamp(p.pitch - my * .0022, -1.45, 1.45); if (p.locked) p.yaw = p.locked.yaw + clamp(angDiff(p.yaw, p.locked.yaw), -.7, .7); });
+document.addEventListener('mousemove', e => { if (!G.locked || G.state !== 'play') return; const mx = e.movementX, my = e.movementY; if (Math.abs(mx) > 350 || Math.abs(my) > 350) return; G.mx = (G.mx || 0) + mx; G.my = (G.my || 0) + my; if (p.frozen || G.code) return; p.yaw -= mx * .0022; p.pitch = clamp(p.pitch - my * .0022, -1.45, 1.45); if (p.locked) lockYaw(); });
+const lockYaw = () => { const l = p.locked, r = l && (l.r || .7); if (l) p.yaw = l.yaw + clamp(angDiff(p.yaw, l.yaw), -r, r); };
 addEventListener('mousedown', e => { if (G.state === 'play') { if (!G.locked) lock(); else { G.keys.Mouse = true; G.pressed.Mouse = true; } } });
 addEventListener('mouseup', () => { G.keys.Mouse = false; });
 addEventListener('blur', () => { G.keys = {}; });
 G.pressed = {};
-addEventListener('keydown', e => { if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; G.keys[e.code] = true; G.pressed[e.code] = true; if (G.onkey) G.onkey(e.code); if (e.code === 'KeyF' && G.state === 'play' && !G.listen && !G.code && !p.hidden) { if (G.inv.light && G.who === 'santa') { p.light = !p.light; A.sfx('click', { v: .6 }); } } if (e.code === 'KeyP' && G.state === 'play') pause(true); });
+addEventListener('keydown', e => { if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; G.keys[e.code] = true; G.pressed[e.code] = true; if (G.onkey) G.onkey(e.code); if (e.code === 'KeyF' && G.state === 'play' && !G.listen && !G.code && !p.hidden) { if (G.inv.light && G.who === 'santa') { if (G.lvl.lamp && G.lvl.lamp.dead) G.lvl.lamp.hit(); else { p.light = !p.light; A.sfx('click', { v: .6 }); } } } if (e.code === 'KeyP' && G.state === 'play') pause(true); });
 addEventListener('keyup', e => { G.keys[e.code] = false; });
 export function pause(on) { if (on && G.state === 'play') { G.state = 'pause'; A.suspend(true); $('pause').style.display = 'flex'; if (document.exitPointerLock) document.exitPointerLock(); let h = `<h2>${'PAUSED'}</h2><p>${'Click or [E] to resume · [M] main menu'}</p><p class=k>${controls()}</p><div class=letter>${'THE LETTER'} (${G.pieces.size}/5)`; PIECES.forEach((x, i) => { h += `<p>${G.pieces.has(i) ? (x) : '▒▒▒▒▒▒▒▒▒▒▒▒▒▒'}</p>`; }); $('pause').innerHTML = h + '</div>'; } else if (!on && G.state === 'pause') { G.state = 'play'; A.suspend(false); $('pause').style.display = 'none'; lock(); } }
 export const controls = () => 'WASD move · Mouse look · SHIFT run · E or click use (hold) · F flashlight · Q bell · R tape · TAB switch character · P / ESC pause';
@@ -105,28 +106,28 @@ let focus = null, sawK = 0, holdK = 0, armFx = 'hold';
 export const recFirst = () => { const L = G.lvl; if (L.t < (L.recT || 0)) return; L.recT = L.t + 3.5; A.sfx('click', { v: .5 }); santaSay('The recorder first.', 2.2); };
 function movePlayer(dt) {
   const L = G.lvl, K = G.keys; let fx = 0, fz = 0;
-  if (!p.frozen && !G.code) { if (K.ArrowLeft) p.yaw += dt * 2; if (K.ArrowRight) p.yaw -= dt * 2; if (K.ArrowUp) p.pitch = Math.min(1.4, p.pitch + dt * 1.4); if (K.ArrowDown) p.pitch = Math.max(-1.4, p.pitch - dt * 1.4); }
+  if (!p.frozen && !G.code) { if (K.ArrowLeft) p.yaw += dt * 2; if (K.ArrowRight) p.yaw -= dt * 2; if (K.ArrowUp) p.pitch = Math.min(1.4, p.pitch + dt * 1.4); if (K.ArrowDown) p.pitch = Math.max(-1.4, p.pitch - dt * 1.4); lockYaw(); }
   if (!p.frozen && !p.locked && !G.code) { if (K.KeyW) fz -= 1; if (K.KeyS) fz += 1; if (K.KeyA) fx -= 1; if (K.KeyD) fx += 1; }
-  const m = Math.hypot(fx, fz); let sp = 0; p.sprint = false;
-  if (m) { fx /= m; fz /= m; p.sprint = (K.ShiftLeft || K.ShiftRight) && p.stam > .02 && !p.tired; sp = (p.sprint ? 4.6 : 2.7) * (p.limp && G.who === 'santa' ? .87 : 1) * (p.slow || 1); if (G.holding) sp *= .15; }
+  const m = Math.hypot(fx, fz); let sp = 0; p.sprint = false; const lame = p.limp && G.who === 'santa', dip = lame ? Math.max(0, Math.sin(p.bob)) : 0; // on the peg: slower, and the whole body drops to that side
+  if (m) { fx /= m; fz /= m; p.sprint = (K.ShiftLeft || K.ShiftRight) && p.stam > .02 && !p.tired; sp = (p.sprint ? 4.6 : 2.7) * (lame ? .9 - .22 * dip : 1) * (p.slow || 1); if (G.holding) sp *= .15; }
   if (p.sprint) { p.stam -= dt / (L.freeRun ? 60 : 5.5); if (p.stam <= .02) p.tired = true; } else { p.stam = Math.min(1, p.stam + dt / 6); if (p.stam > .3) p.tired = false; }
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), tx = (fx * c + fz * s) * sp, tz = (-fx * s + fz * c) * sp, k = 1 - Math.exp(-dt * 12);
   p.vx = lerp(p.vx, tx, k); p.vz = lerp(p.vz, tz, k); if (p.locked || p.frozen) p.vx = p.vz = 0;
   if (!p.locked) { p.x += p.vx * dt; p.z += p.vz * dt; if (L.leash) { const a = L.leash, dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz); if (d > a.r) { p.x = a.x + dx / d * a.r; p.z = a.z + dz / d * a.r; } } L.collide(p, .3); }
-  const v = Math.hypot(p.vx, p.vz); const ob = p.bob; p.bob += v * dt * (p.sprint ? 1.75 : 2.05); if (Math.floor(p.bob / Math.PI) !== Math.floor(ob / Math.PI) && v > .5) { A.sfx('step', { v: p.sprint ? .75 : .38, wet: .35 }); }
+  const v = Math.hypot(p.vx, p.vz); const ob = p.bob; p.bob += v * dt * (p.sprint ? 1.75 : 2.05); if (Math.floor(p.bob / Math.PI) !== Math.floor(ob / Math.PI) && v > .5) { A.sfx('step', { v: (p.sprint ? .75 : .38) * (lame ? (Math.floor(p.bob / Math.PI) % 2 ? .7 : 1.6) : 1), wet: .35 }); }
   const gy = L.ground ? L.ground(p.x, p.z) : 0; p.y = lerp(p.y, gy, 1 - Math.exp(-dt * 10));
   G.shake = Math.max(0, G.shake - dt * 1.3); const sh = G.shake * G.shake * .12;
-  cam.position.set(p.x, p.y + p.eye + Math.sin(p.bob * 2) * .022 * Math.min(1, v), p.z); if (p.limp && G.who === 'santa') cam.position.y += Math.sin(p.bob) * .03 * Math.min(1, v);
-  cam.rotation.set(p.pitch + rnd(-sh, sh), p.yaw + rnd(-sh, sh), (p.roll || 0) + Math.sin(p.bob) * .006 * v + rnd(-sh, sh));
+  cam.position.set(p.x, p.y + p.eye + Math.sin(p.bob * 2) * .022 * Math.min(1, v), p.z); const drop = dip * dip * Math.min(1, v); cam.position.y -= .08 * drop;
+  cam.rotation.set(p.pitch + rnd(-sh, sh), p.yaw + rnd(-sh, sh), (p.roll || 0) - .045 * drop + Math.sin(p.bob) * .006 * v + rnd(-sh, sh));
   // free camera for cutscenes: G.view = { x, y, z, t: [target] }
   const vw = G.view; if (vw) { cam.position.set(vw.x + rnd(-sh, sh), vw.y + rnd(-sh, sh), vw.z); cam.lookAt(...vw.t); }
-  const li = !vw && G.inv.light && p.light && G.who === 'santa' && !p.hidden; const fk = Math.sin(L.t * 21) * Math.sin(L.t * 7.7) > .93 ? .5 : 1; R.spot.intensity = lerp(R.spot.intensity, li ? 27 * fk : 0, .5);
+  const lp = L.lamp, li = !vw && G.inv.light && (p.light ? !lp || !lp.out : lp && lp.dead && L.t < lp.spark) && G.who === 'santa' && !p.hidden; const fk = Math.sin(L.t * 21) * Math.sin(L.t * 7.7) > .93 ? .5 : 1; R.spot.intensity = lerp(R.spot.intensity, li ? 27 * fk : 0, .5);
   vm.visible = !vw && (!!G.inv.light || G.holdSaw) && G.who === 'santa' && !p.hidden && !p.frozen; flash.forEach(o => { o.visible = !!G.inv.light; }); vs.visible = !!G.holdSaw; updLegs(dt, v);
   G.reachT = Math.max(0, G.reachT - dt * 2.7); const sawing = !!(G.holding && G.holdSaw && focus && focus.saw); G.sawing = sawing; sawK += ((sawing ? 1 : 0) - sawK) * Math.min(1, dt * 10); 
   // left hand: goes out once and stays on the thing; the movement depends on what it does (dig, turn a key, pull, stir)
   const hfx = sawing ? '' : G.holding && focus ? focus.fx || 'hold' : G.armFx; if (hfx) armFx = hfx; holdK += ((hfx ? 1 : 0) - holdK) * Math.min(1, dt * 9); const rk = sawing ? 0 : Math.max(holdK, Math.sin(Math.PI * G.reachT)); arm.visible = rk > .02 && !p.hidden && !vw; arm.userData.sl.material = ASL[G.who === 'pip' ? 'z' : G.inv.coat ? 'c' : 's']; arm.position.set(-.3 + .19 * rk, -.62 + .4 * rk, -.32 - .17 * rk); arm.rotation.set(.35 * rk, -.25, 0);
   if (holdK > .02) { const q = G.holding && focus && focus.hold < 100 ? clamp(G.holdT / focus.hold, 0, 1) : 0, A1 = arm.position, A2 = arm.rotation; if (armFx === 'dig') { const c = Math.sin(q * Math.PI); A1.y -= .13 * c * holdK; A1.x += (.14 * q - .07) * holdK; A2.x -= .45 * c * holdK; A2.z += (.5 * q - .1) * holdK; } else if (armFx === 'twist') { A1.x += .1 * holdK; A1.y += .05 * holdK; A2.z += (Math.sin(q * Math.PI * 4 - Math.PI / 2) * .45 + .1) * holdK; } else if (armFx === 'pull') { A1.x += .08 * holdK; A1.z += .16 * q * holdK; A2.x += .3 * q * holdK; } else if (armFx === 'stir') { A1.x += (Math.sin(L.t * 2.2) * .07 + .06) * holdK; A1.y -= .07 * holdK; A2.x -= .3 * holdK; A2.z += Math.cos(L.t * 2.2) * .12 * holdK; } else if (armFx === 'blood') { A1.x += .12 * holdK + rnd(-.003, .003); A1.y += rnd(-.003, .003); } else A1.z -= .04 * q * holdK; }
-  vm.position.set(.24 + Math.sin(p.bob) * .008 * v - sawK * .15, -.2 - Math.abs(Math.cos(p.bob)) * .01 * v + sawK * .03, -.42 - sawK * (.08 + Math.sin(L.t * 14) * .1)); vm.rotation.set(-sawK * .25, 0, sawK * (.5 + Math.sin(L.t * 14) * .04)); G.vm = vm; G.arm = arm; fl.children[2].visible = !!li; sl.material = SL[G.inv.coat ? 1 : 0]; cuff.visible = !!G.inv.coat && !!G.inv.light;
+  vm.position.set(.24 + Math.sin(p.bob) * .008 * v - sawK * .15, -.2 - Math.abs(Math.cos(p.bob)) * .01 * v + sawK * .03, -.42 - sawK * (.08 + Math.sin(L.t * 14) * .1)); if (lp && lp.dead) { const q = Math.max(0, lp.shake -= dt * 5); vm.position.y += .035 * q * Math.sin(q * 9); vm.position.x -= .03 * q; } vm.rotation.set(-sawK * .25, 0, sawK * (.5 + Math.sin(L.t * 14) * .04)); G.vm = vm; G.arm = arm; fl.children[2].visible = !!li; sl.material = SL[G.inv.coat ? 1 : 0]; cuff.visible = !!G.inv.coat && !!G.inv.light;
   A.lis.x = p.x; A.lis.z = p.z; A.lis.yaw = p.yaw;
 }
 function interact(dt) {
@@ -143,13 +144,13 @@ function interact(dt) {
   else { pr.style.opacity = 0; G.holdT = 0; G.hf = null; if (!down) G.needUp = false; }
 }
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; export { fmt };
-let lastTick = 0, heartT = 0, tabS = '';
+let lastTick = 0, heartT = 0, tabS = '', bellS = '';
 function hud(dt) {
   const L = G.lvl; if (ui.subT > 0) { ui.subT -= dt; if (ui.subT <= 0) $('sub').style.opacity = 0; }
   const z = G.who === 'pip', hp = z ? G.pipHp / 60 * 100 : p.hp; $('hpb').style.width = hp + '%'; $('hpl').textContent = z ? 'PIP' : 'SANTA'; $('stb').style.width = p.stam * 100 + '%'; $('st').style.opacity = p.stam < .99 ? 1 : 0;
   $('hud').style.display = G.hud.off ? 'none' : ''; $('other').style.display = G.hud.other ? '' : 'none'; if (G.hud.other) { $('ohl').textContent = z ? 'SANTA' : 'PIP'; $('ohb').style.width = (z ? p.hp : Math.max(0, G.pipHp) / 60 * 100) + '%'; }
-  $('pcs').textContent = G.pieces.size ? `◈ ${G.pieces.size}/5` : ''; $('bell').textContent = G.inv.bell && !z ? (G.bellCd > 0 ? `${'BELL'} ${Math.ceil(G.bellCd)}` : `[Q] ${'BELL'}`) : ''; $('bell').style.opacity = G.bellCd > 0 ? .4 : 1;
-  $('tape').textContent = (G.inv.light && !p.light && G.who === 'santa' && !p.hidden ? '[F] FLASHLIGHT   ' : '') + (G.listen ? 'TAPE PLAYING' : G.tape ? '[R] ' + (G.vtok ? 'STOP TAPE' : 'REPLAY TAPE') : '');
+  $('pcs').textContent = G.pieces.size || G.name !== 'sleigh' ? `LETTER ◈ ${G.pieces.size}/5` : ''; const near = L.bellNear && L.bellNear(), bl = !G.inv.bell || z ? '' : G.bellCd > 0 ? `BELL ${Math.ceil(G.bellCd)}` : near ? '<kbd>Q</kbd>STUN RUDOLPH' : L.bellNear ? '<kbd>Q</kbd>BELL <small>stuns Rudolph when he is close</small>' : '<kbd>Q</kbd>BELL'; if (bl !== bellS) { $('bell').innerHTML = bellS = bl; $('bell').classList.toggle('hot', !!near && G.bellCd <= 0); } $('bell').style.opacity = G.bellCd > 0 ? .45 : 1;
+  $('tape').textContent = (G.inv.light && !p.light && G.who === 'santa' && !p.hidden ? (L.lamp && L.lamp.dead ? '[F] [F] [F] HIT THE FLASHLIGHT   ' : '[F] FLASHLIGHT   ') : '') + (G.listen ? 'TAPE PLAYING' : G.tape ? '[R] ' + (G.vtok ? 'STOP TAPE' : 'REPLAY TAPE') : '');
   const tb = L.canTab && L.canTab() ? `<kbd>TAB</kbd>SWITCH TO ${z ? 'SANTA' : 'PIP'}` : ''; if (tb !== tabS) $('tab').innerHTML = tabS = tb;
   if (G.bellCd > 0) G.bellCd -= dt;
   if (G.timer) { const t = G.timer; if (!t.stop) t.t -= dt; const el = $('timer'); el.style.display = ''; el.textContent = fmt(Math.max(0, t.t)); el.classList.toggle('red', t.t < 20); const s = Math.floor(t.t); if (s !== lastTick) { lastTick = s; A.sfx('tick', { v: t.t < 20 ? .9 : t.loud ? .55 : .25, wet: .1 }); } if (t.t <= 0) { const f = t.end; G.timer = null; f(); } } else $('timer').style.display = 'none';
@@ -159,8 +160,8 @@ function hud(dt) {
 }
 
 /* ---------- code lock ---------- */
-export function openCode(icons, answer, done, bad) { G.code = { v: [], answer }; const e = $('code'); e.style.display = 'flex'; e.innerHTML = `<div class=cbox><div class=row></div><div class=dig></div><small>${'Type digits 0–9 · [E] close'}</small></div>`; icons.forEach(c => e.querySelector('.row').append(c)); const dr = () => { e.querySelector('.dig').innerHTML = [0, 1, 2].map(i => `<span>${G.code.v[i] ?? '_'}</span>`).join(''); }; dr();
-  G.onkey = c => { if (!G.code) return; const m = c.match(/^(Digit|Numpad)(\d)$/); if (m) { G.code.v.push(+m[2]); A.sfx('click'); dr(); if (G.code.v.length === 3) { const ok = G.code.v.every((x, i) => x === answer[i]); if (ok) { A.sfx('ok'); close(); done(); } else { A.sfx('buzz'); if (bad && bad()) { close(); return; } G.code.v = []; e.querySelector('.cbox').classList.add('bad'); setTimeout(() => { e.querySelector('.cbox')?.classList.remove('bad'); if (G.code) dr(); }, 350); } } } else if (c === 'Backspace') { G.code.v.pop(); dr(); } else if (c === 'KeyE' || c === 'Escape') setTimeout(close, 0); };
+export function openCode(icons, answer, done, bad) { G.code = { v: [], answer }; const e = $('code'); e.style.display = 'flex'; e.innerHTML = `<div class=cbox><div class=row></div><div class=dig></div><small>[0–9] type · [Backspace] delete · [Enter] confirm · [E] close</small></div>`; icons.forEach(c => e.querySelector('.row').append(c)); const dr = () => { e.querySelector('.dig').innerHTML = [0, 1, 2].map(i => `<span>${G.code.v[i] ?? '_'}</span>`).join(''); }; dr();
+  G.onkey = c => { if (!G.code) return; const m = c.match(/^(Digit|Numpad)(\d)$/); if (m) { if (G.code.v.length < 3) { G.code.v.push(+m[2]); A.sfx('click'); dr(); } } else if (c === 'Enter' || c === 'NumpadEnter') { if (G.code.v.length === 3) { const ok = G.code.v.every((x, i) => x === answer[i]); if (ok) { A.sfx('ok'); close(); done(); } else { A.sfx('buzz'); if (bad && bad()) { close(); return; } G.code.v = []; e.querySelector('.cbox').classList.add('bad'); setTimeout(() => { e.querySelector('.cbox')?.classList.remove('bad'); if (G.code) dr(); }, 350); } } } else if (c === 'Backspace') { G.code.v.pop(); dr(); } else if (c === 'KeyE' || c === 'Escape') setTimeout(close, 0); };
   const close = () => { e.style.display = 'none'; G.code = null; G.onkey = null; G.pressed = {}; };
 }
 

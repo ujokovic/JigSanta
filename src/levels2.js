@@ -71,7 +71,7 @@ levels.chase = L => {
   // wall behind the start, exit
   L.wp = wp; L.obs = obs; const [ex, ez] = wp[n - 1], ea = dir(n - 1), ed = d < 1 ? 3 : d === 1 ? 0 : d === 2 ? 1 : 2, X1 = ex + DV[d][0] * 1.6, Z1 = ez + DV[d][1] * 1.6; L.light(ex, 2, ez, 0xcfe6ff, 6, 12, { prio: 30 }); L.g.add(M(DV[d][0] ? Box(.05, .1, 1.5) : Box(1.5, .1, .05), glow(0xe8f4ff, 2), ex + DV[d][0] * 1.46, 2.56, ez + DV[d][1] * 1.46)); enterFrom(L, -1.6, wp[1][1], 0);
   const rm = L.add(MD.rudolf()), rl = L.light(0, 2, 0, 0xff1a08, 4.5, 8, { prio: 900 }); const RD = { s: 0, stun: C.cp ? 3.2 : 0, hoof: 0, wait: !C.cp }; L.RD = RD; const ev = G.pip === 'alive' ? L.add(MD.elf()) : null; let zs = 1.6, busy = false;
-  L.bell = () => { if (RD.wait) return; RD.stun = 2.6; sfx('growl', { x: rm.position.x, z: rm.position.z }); };
+  L.bellNear = () => !RD.wait; L.bell = () => { if (RD.wait) return; RD.stun = 2.6; sfx('growl', { x: rm.position.x, z: rm.position.z }); };
   Object.assign(p, { x: wp[1][0], z: wp[1][1], yaw: 0, stam: 1 }); if (C.cp) { const i = C.cp, [a, b] = wp[i], [c, e] = wp[i + 1]; Object.assign(p, { x: a, z: b, yaw: Math.atan2(a - c, b - e) }); RD.s = Math.max(0, i - 3); zs = i + .4; } L.freeRun = true; if (p.hp < 40) p.hp = 40; G.R.hemi.intensity = .012; A.mus.danger = 1;
   const letGo = () => { if (!RD.wait) return; RD.wait = false; RD.stun = .5; sfx('growl', { x: rm.position.x, z: rm.position.z, v: 1.5 }); G.shake = .4; ui.obj('RUN! [SHIFT]'); };
   L.update = dt => { const ps = prog(p); L.ps = ps; if (cps.length && ps >= cps[0] && !busy) checkpoint('chase', { turn, segs, cp: cps.shift() }); const gap = ps - RD.s;
